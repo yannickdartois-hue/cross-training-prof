@@ -245,9 +245,24 @@ function rendre(){
   const V={classes:vClasses,recevoir:vRecevoir,appel:vAppel,surveiller:vSurveiller,eleves:vEleves,epreuve:vEpreuve,export:vExport};
   $('#main').innerHTML=(V[DB.tab]||vClasses)();
 }
+/* v1.38 (10/12/2026) : classe tapée par les élèves (« TG06 »…) : ses élèves figurent aussi dans une liste plus grande (Pronote) → les y rattacher. */
+const nkMots=n=>norm(n).split(/[^a-z0-9]+/).filter(Boolean).sort().join(' ');
+function rattachementsCT(){const C=classes(),R=[];C.forEach(c=>{const L=DB.classesL[c].eleves||[];if(!L.length)return;
+  const cibles=C.filter(y=>y!==c&&(DB.classesL[y].eleves||[]).length>L.length);const par={};
+  L.forEach(n=>{const y=cibles.find(y=>DB.classesL[y].eleves.some(m=>nkMots(m)===nkMots(n)));if(y)(par[y]=par[y]||[]).push(n)});
+  Object.entries(par).forEach(([y,noms])=>R.push({de:c,vers:y,noms}))});return R}
+function rattacherCT(de,vers){const r=rattachementsCT().find(x=>x.de===de&&x.vers===vers);if(!r)return 0;
+  r.noms.forEach(n=>{const nom=DB.classesL[vers].eleves.find(m=>nkMots(m)===nkMots(n)),k=cleEleve(de,n),k2=cleEleve(vers,nom);
+    Object.keys(DB.rec).forEach(id=>{if(!id.startsWith(k+'|'))return;const s=id.slice(k.length),id2=k2+s,a=DB.rec[id],b=DB.rec[id2];
+      if(!b||(a.ts||0)>(b.ts||0))DB.rec[id2]=Object.assign({},a,{classe:vers,eleve:nom});delete DB.rec[id]});
+    ['notes','parts'].forEach(t=>{if(DB[t]&&DB[t][k]!=null){if(DB[t][k2]==null)DB[t][k2]=DB[t][k];delete DB[t][k]}});
+    if(DB.noms[k]){DB.noms[k2]=DB.noms[k2]||nom;delete DB.noms[k]}
+    DB.classesL[de].eleves=DB.classesL[de].eleves.filter(m=>m!==n)});
+  if(!DB.classesL[de].eleves.length&&!Object.values(DB.rec).some(x=>x.classe===de)){delete DB.classesL[de];if(DB.classe===de)DB.classe=vers}
+  return r.noms.length}
 function vClasses(){
-  const L=classes();
-  return `${window.EPSCours&&DB.classe?EPSCours.carteCours('Cours du jour · '+DB.classe,[['data-act="qrdem" data-v="'+esc(DB.classe)+'"','▦ QR du jour','à afficher en arrivant','bt act'],['data-act="tab" data-v="appel"','📋 Appel','absents et inaptes','bt'],['data-act="scan"','📷 Scanner les QR','en fin de cours','bt noir']]):''}${!L.length?AVT('prof','Bienvenue ! Commence par importer la liste Pronote de ta classe.'):''}<h2>Classes</h2>
+  const L=classes(),RA=rattachementsCT();
+  return `${RA.length?`<section class="carte"><h3>🔗 Classes tapées par les élèves</h3><p class="small">Ces élèves figurent aussi dans une liste plus complète. Rattache-les : leurs séances rejoignent la bonne classe et la petite classe disparaît.</p>${RA.map(r=>`<p><button type="button" class="bt act" data-act="rattacher" data-v="${esc(r.de)}" data-cible="${esc(r.vers)}">Rattacher ${r.noms.length} élève${r.noms.length>1?'s':''} de « ${esc(r.de)} » à ${esc(r.vers)}</button></p>`).join('')}</section>`:''}${window.EPSCours&&DB.classe?EPSCours.carteCours('Cours du jour · '+DB.classe,[['data-act="qrdem" data-v="'+esc(DB.classe)+'"','▦ QR du jour','à afficher en arrivant','bt act'],['data-act="tab" data-v="appel"','📋 Appel','absents et inaptes','bt'],['data-act="scan"','📷 Scanner les QR','en fin de cours','bt noir']]):''}${!L.length?AVT('prof','Bienvenue ! Commence par importer la liste Pronote de ta classe.'):''}<h2>Classes</h2>
   <section class="carte"><h3>Importer une liste Pronote</h3>
     <p class="small muted">Pronote : liste des élèves → Exporter (xlsx, xls ou csv). Une colonne « Classe » permet d’importer plusieurs classes d’un coup. Ou colle la liste (« NOM Prénom », un élève par ligne).</p>
     <div class="grille2"><div><label class="ch" for="cl-nom">Classe ou groupe (rempli : remplace la classe Pronote du fichier, ex. groupe de Terminale)</label><input id="cl-nom" type="text" placeholder="1G3"></div>
@@ -664,6 +679,8 @@ document.addEventListener('click',async ev=>{
     case 'clsai':DB.classesL[b.dataset.c].s=v;toast('Saisie changée : affiche le nouveau QR de démarrage.');break;
     case 'cldem':DB.classesL[b.dataset.c].dem=v;toast('Démarche changée : affiche le nouveau QR de démarrage.');break;
     case 'qrdem':await qrDemarrage(v);return;
+    case 'rattacher':{const vers=b.dataset.cible;const r=rattachementsCT().find(x=>x.de===v&&x.vers===vers);if(!r)return;
+      if(!confirm('Rattacher '+r.noms.length+' élève(s) de « '+v+' » à '+vers+' ? Leurs séances sont gardées.'))return;toast(rattacherCT(v,vers)+' élève(s) rattaché(s) à '+vers);break}
     case 'clsuppr':if(!confirm('Retirer la classe '+v+' ? Les séances reçues restent dans la sauvegarde.'))return;delete DB.classesL[v];DB.classe='';break;
     case 'demo':creerDemo();toast('🎭 Démo : regarde Appel, Élèves, Épreuve.');break;
     case 'proposer':{if(!DB.eleve)return;const I=indices(DB.eleve),N=noteDe(DB.eleve);let n=0;
