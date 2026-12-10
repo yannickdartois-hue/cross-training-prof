@@ -247,7 +247,7 @@ function rendre(){
 }
 function vClasses(){
   const L=classes();
-  return `${!L.length?AVT('prof','Bienvenue ! Commence par importer la liste Pronote de ta classe.'):''}<h2>Classes</h2>
+  return `${window.EPSCours&&DB.classe?EPSCours.carteCours('Cours du jour · '+DB.classe,[['data-act="qrdem" data-v="'+esc(DB.classe)+'"','▦ QR du jour','à afficher en arrivant','bt act'],['data-act="tab" data-v="appel"','📋 Appel','absents et inaptes','bt'],['data-act="scan"','📷 Scanner les QR','en fin de cours','bt noir']]):''}${!L.length?AVT('prof','Bienvenue ! Commence par importer la liste Pronote de ta classe.'):''}<h2>Classes</h2>
   <section class="carte"><h3>Importer une liste Pronote</h3>
     <p class="small muted">Pronote : liste des élèves → Exporter (xlsx, xls ou csv). Une colonne « Classe » permet d’importer plusieurs classes d’un coup. Ou colle la liste (« NOM Prénom », un élève par ligne).</p>
     <div class="grille2"><div><label class="ch" for="cl-nom">Classe ou groupe (rempli : remplace la classe Pronote du fichier, ex. groupe de Terminale)</label><input id="cl-nom" type="text" placeholder="1G3"></div>
